@@ -1,12 +1,32 @@
 let productList = [];
 
+// 客戶在這台瀏覽器送出的詢價單（單號 + Email），用來查詢自己的進度
+const MY_INQUIRIES_KEY = "aero_my_inquiries";
+
+function getMyInquiries() {
+  try {
+    return JSON.parse(localStorage.getItem(MY_INQUIRIES_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function rememberInquiry(id, email) {
+  const list = getMyInquiries().filter((x) => x.id !== id);
+  list.push({ id, email });
+  localStorage.setItem(MY_INQUIRIES_KEY, JSON.stringify(list));
+}
+
 async function loadProductOptions() {
   const select = document.getElementById("product-select");
   const res = await fetch(`${API_BASE}/api/products?active_only=true`);
   productList = await res.json();
 
   select.innerHTML = productList
-    .map((p) => `<option value="${p.id}">${p.id} - ${p.name} (NT$ ${p.price.toLocaleString()})</option>`)
+    .map(
+      (p) =>
+        `<option value="${escapeHTML(p.id)}">${escapeHTML(p.id)} - ${escapeHTML(p.name)} (NT$ ${Number(p.price).toLocaleString()})</option>`
+    )
     .join("");
 
   const params = new URLSearchParams(window.location.search);
@@ -36,32 +56,51 @@ function updateEstimate() {
   document.getElementById("estimated-total").dataset.rawTotal = total;
 }
 
-async function loadInquiries() {
+function renderInquiryRows(rows, emptyText) {
   const tbody = document.getElementById("inquiry-tbody");
-  const res = await fetch(`${API_BASE}/api/inquiries`);
-  const rows = await res.json();
-
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="8">目前沒有詢價紀錄。</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="8">${escapeHTML(emptyText)}</td></tr>`;
     return;
   }
-
   tbody.innerHTML = rows
     .map(
       (r) => `
       <tr>
-        <td>#${r.id}</td>
-        <td>${r.customer_name}<br /><span class="muted">${r.company}</span></td>
-        <td>${r.product_name} (${r.product_id})</td>
-        <td>${r.quantity}</td>
+        <td>#${escapeHTML(r.id)}</td>
+        <td>${escapeHTML(r.customer_name)}<br /><span class="muted">${escapeHTML(r.company)}</span></td>
+        <td>${escapeHTML(r.product_name)} (${escapeHTML(r.product_id)})</td>
+        <td>${escapeHTML(r.quantity)}</td>
         <td>NT$ ${Number(r.estimated_total).toLocaleString()}</td>
-        <td><strong>${r.status}</strong></td>
-        <td>${r.admin_reply || '<span class="muted">尚未回覆</span>'}</td>
-        <td>${r.created_at}</td>
+        <td><strong>${escapeHTML(r.status)}</strong></td>
+        <td>${r.admin_reply ? escapeHTML(r.admin_reply) : '<span class="muted">尚未回覆</span>'}</td>
+        <td>${escapeHTML(r.created_at)}</td>
       </tr>
     `
     )
     .join("");
+}
+
+async function loadInquiries() {
+  // 管理員看全部；一般訪客只看自己在這台瀏覽器送出的詢價單
+  if (isAdmin()) {
+    const res = await fetch(`${API_BASE}/api/inquiries`, { headers: authHeaders() });
+    if (res.ok) {
+      renderInquiryRows(await res.json(), "目前沒有詢價紀錄。");
+      return;
+    }
+  }
+
+  const mine = getMyInquiries();
+  const results = await Promise.all(
+    mine.map(async ({ id, email }) => {
+      const res = await fetch(
+        `${API_BASE}/api/inquiries/track/${encodeURIComponent(id)}?email=${encodeURIComponent(email)}`
+      );
+      return res.ok ? res.json() : null;
+    })
+  );
+  const rows = results.filter(Boolean).sort((a, b) => b.id - a.id);
+  renderInquiryRows(rows, "您還沒有送出詢價單。送出後可在這裡追蹤處理進度。");
 }
 
 async function handleSubmit(event) {
@@ -77,7 +116,7 @@ async function handleSubmit(event) {
     email: document.getElementById("email").value.trim(),
     product_id: document.getElementById("product-select").value,
     quantity: Number(document.getElementById("quantity").value),
-    estimated_total: Number(rawTotal),
+    estimated_total: Number(rawTotal), // 僅供參考，後端會重新計算
     notes: document.getElementById("notes").value.trim(),
   };
 
@@ -90,11 +129,14 @@ async function handleSubmit(event) {
     if (!res.ok) {
       const err = await res.json();
       msg.style.color = "red";
-      msg.textContent = `送出失敗：${err.detail || res.status}`;
+      const detail = typeof err.detail === "string" ? err.detail : "資料格式有誤，請檢查欄位";
+      msg.textContent = `送出失敗：${detail}`;
       return;
     }
+    const created = await res.json();
+    rememberInquiry(created.id, created.email);
     msg.style.color = "green";
-    msg.textContent = "詢價單已成功送出，我們將盡快與您聯繫！";
+    msg.textContent = `詢價單 #${created.id} 已成功送出（總金額 NT$ ${Number(created.estimated_total).toLocaleString()}），我們將盡快與您聯繫！`;
     document.getElementById("inquiry-form").reset();
     document.getElementById("quantity").value = "2";
     updateEstimate();

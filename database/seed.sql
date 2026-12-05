@@ -1,10 +1,10 @@
 -- Aero 整合平台初始資料 (Jack 產品展示 + Merry 客戶詢價 + 共用帳號)
 
-INSERT INTO users (username, display_name, role, password_plain)
+INSERT INTO users (username, display_name, role, password_hash)
 VALUES
-    ('jack', 'Jack (產品企劃)', 'admin', 'aero123'),
-    ('merry', 'Merry (業務窗口)', 'admin', 'aero123'),
-    ('guest', '訪客客戶', 'customer', 'guest123')
+    ('jack', 'Jack (產品企劃)', 'admin', crypt('aero123', gen_salt('bf'))),
+    ('merry', 'Merry (業務窗口)', 'admin', crypt('aero123', gen_salt('bf'))),
+    ('guest', '訪客客戶', 'customer', crypt('guest123', gen_salt('bf')))
 ON CONFLICT (username) DO NOTHING;
 
 INSERT INTO products (id, name, category, price, specs, image_url, is_active)

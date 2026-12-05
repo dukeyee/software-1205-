@@ -1,11 +1,14 @@
 -- Aero 整合平台資料表結構 (PostgreSQL / Neon)
 
+-- 密碼雜湊使用 pgcrypto 的 crypt() / gen_salt('bf')
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
     username VARCHAR(50) UNIQUE NOT NULL,
     display_name VARCHAR(100) NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'staff',
-    password_plain VARCHAR(100) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -33,3 +36,18 @@ CREATE TABLE IF NOT EXISTS inquiries (
     admin_reply TEXT DEFAULT '',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 舊版資料庫遷移：把明碼密碼轉成 bcrypt 雜湊，然後刪除明碼欄位
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255);
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'users' AND column_name = 'password_plain'
+    ) THEN
+        UPDATE users SET password_hash = crypt(password_plain, gen_salt('bf'))
+        WHERE password_hash IS NULL;
+        ALTER TABLE users DROP COLUMN password_plain;
+    END IF;
+END $$;
+ALTER TABLE users ALTER COLUMN password_hash SET NOT NULL;

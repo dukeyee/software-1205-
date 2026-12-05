@@ -1,6 +1,7 @@
 from typing import List, Optional
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from app.models import ProductOut, ProductUpdate
+from app.security import require_admin
 from app.services import product_service
 
 router = APIRouter(prefix="/api/products", tags=["products"])
@@ -19,7 +20,7 @@ def get_products(
     )
 
 
-@router.patch("/{product_id}", response_model=ProductOut)
+@router.patch("/{product_id}", response_model=ProductOut, dependencies=[Depends(require_admin)])
 def patch_product(product_id: str, payload: ProductUpdate):
     updated = product_service.edit_product(
         product_id=product_id,

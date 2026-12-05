@@ -1,5 +1,23 @@
 const API_BASE = "";
 
+// 把任何要放進 innerHTML 的文字先轉義，避免 XSS
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[c]);
+}
+
+// 管理員 API 需要帶上登入時拿到的 token
+function authHeaders(extra = {}) {
+  const user = getCurrentUser();
+  return user && user.token ? { ...extra, Authorization: `Bearer ${user.token}` } : { ...extra };
+}
+
+function isAdmin() {
+  const user = getCurrentUser();
+  return Boolean(user && user.role === "admin" && user.token);
+}
+
 function getCurrentUser() {
   try {
     return JSON.parse(localStorage.getItem("aero_user") || "null");
@@ -15,7 +33,7 @@ function renderUserPanel() {
   const user = getCurrentUser();
   if (user) {
     container.innerHTML = `
-      <span>登入中：<strong>${user.display_name}</strong> (${user.role})</span>
+      <span>登入中：<strong>${escapeHTML(user.display_name)}</strong> (${escapeHTML(user.role)})</span>
       <button type="button" id="btn-logout">登出</button>
     `;
     document.getElementById("btn-logout").addEventListener("click", () => {
@@ -24,8 +42,8 @@ function renderUserPanel() {
     });
   } else {
     container.innerHTML = `
-      <input type="text" id="login-user" placeholder="帳號" value="jack" />
-      <input type="password" id="login-pass" placeholder="密碼" value="aero123" />
+      <input type="text" id="login-user" placeholder="帳號" autocomplete="username" />
+      <input type="password" id="login-pass" placeholder="密碼" autocomplete="current-password" />
       <button type="button" id="btn-login">登入</button>
     `;
     document.getElementById("btn-login").addEventListener("click", async () => {

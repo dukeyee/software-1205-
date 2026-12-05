@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -22,14 +22,18 @@ class InquiryCreate(BaseModel):
     company: str = Field(..., min_length=1, max_length=120)
     email: str = Field(..., min_length=3, max_length=120)
     product_id: str
-    quantity: int = Field(..., ge=1)
-    estimated_total: int = Field(..., ge=0)
-    notes: str = ""
+    quantity: int = Field(..., ge=1, le=100000)
+    # 前端仍會送出試算金額，但後端會忽略並自行重新計算
+    estimated_total: Optional[int] = None
+    notes: str = Field(default="", max_length=1000)
+
+
+InquiryStatus = Literal["待處理", "報價中", "已回覆", "已結案"]
 
 
 class InquiryReplyUpdate(BaseModel):
-    status: str
-    admin_reply: str = ""
+    status: InquiryStatus
+    admin_reply: str = Field(default="", max_length=1000)
 
 
 class InquiryOut(BaseModel):
@@ -56,3 +60,4 @@ class UserOut(BaseModel):
     username: str
     display_name: str
     role: str
+    token: str = ""

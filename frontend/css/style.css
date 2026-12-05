@@ -332,6 +332,28 @@ button:focus-visible { outline: 3px solid rgba(37, 87, 214, .4); outline-offset:
 .product-card > div:last-child > button:hover { background: #d8e3fb; }
 .product-card > div:last-child > a { flex: 1; }
 
+/* 看起來像按鈕的連結（立即詢價） */
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--brand);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 2px 6px rgba(37, 87, 214, .25);
+  transition: background .2s, transform .15s var(--ease), box-shadow .2s;
+}
+.btn-link:hover {
+  background: var(--brand-dark);
+  box-shadow: 0 6px 16px rgba(37, 87, 214, .3);
+  transform: translateY(-1px);
+}
+.btn-link:active { transform: translateY(1px) scale(.98); }
+
 .price-text {
   font-weight: 800;
   font-size: 20px;

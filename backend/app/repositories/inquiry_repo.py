@@ -24,6 +24,31 @@ def fetch_inquiries() -> List[dict]:
     return list(reversed(MEMORY_STORE["inquiries"]))
 
 
+def fetch_inquiry_by_id(inquiry_id: int) -> Optional[dict]:
+    if USE_POSTGRES:
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT i.id, i.customer_name, i.company, i.email,
+                           i.product_id, p.name AS product_name,
+                           i.quantity, i.estimated_total, i.notes,
+                           i.status, i.admin_reply,
+                           TO_CHAR(i.created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at
+                    FROM inquiries i
+                    LEFT JOIN products p ON p.id = i.product_id
+                    WHERE i.id = %s
+                    """,
+                    (inquiry_id,),
+                )
+                return cur.fetchone()
+
+    for row in MEMORY_STORE["inquiries"]:
+        if row["id"] == inquiry_id:
+            return row
+    return None
+
+
 def insert_inquiry(data: dict) -> dict:
     if USE_POSTGRES:
         with get_db_connection() as conn:
